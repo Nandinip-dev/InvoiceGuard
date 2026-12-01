@@ -17,6 +17,6 @@ export default defineConfig(({ command, mode }) => ({
     tailwindcss(),
     tanstackStart({ server: { entry: "server" } }),
     react(),
-    command === "build" && nitro({ preset: "node-server" }),
+    command === "build" && nitro({ preset: process.env["VERCEL"] ? "vercel" : "node-server" }),
   ],
 }));
