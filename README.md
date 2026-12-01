@@ -47,7 +47,17 @@ InvoiceGuard is an AI-powered accounts receivable automation system that connect
 
 ## Quick Start (Windows / Local)
 
-### 1. Configure Environment (`.env`)
+You need Python 3.12 and Node.js 22.12 or newer.
+
+### 1. Install Dependencies
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+npm ci
+```
+
+### 2. Configure Environment (`.env`)
 
 Copy `.env.example` to `.env` and fill in your credentials:
 
@@ -60,9 +70,25 @@ Key settings in `.env`:
 - **Google Gemini:** `GEMINI_API_KEY`, `INVOICEGUARD_AI_MODEL=gemini-3.5-flash-lite`
 - **Telegram HITL Bot:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
 - **Mailpit (Local Testing):** `MAILPIT_SMTP_HOST=127.0.0.1`, `MAILPIT_SMTP_PORT=1025`
-- **Optional Real Gmail SMTP:** `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD` (Google App Password)
+- **Optional Real Gmail SMTP:** `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD` (Google App Password). When the user and password are set, approved reminders are sent to real customers.
 
-### 2. Run the Complete Backend Stack
+### 3. Create the Database and Your First Account
+
+The command creates any missing tables, then asks for a password of at least 12 characters:
+
+```powershell
+.venv\Scripts\python.exe -m backend.manage account --email you@example.com --workspace default --workspace-name "Finance" --name "Your Name" --role admin
+```
+
+Use the same workspace as `INVOICEGUARD_VENDOR_WORKSPACE` (`default`). You sign in with this email, workspace, and password.
+
+To try it without Odoo, also remove the sample `INVOICEGUARD_ODOO_*` values from `.env` and add a sample invoice:
+
+```powershell
+.venv\Scripts\python.exe -m backend.manage seed default
+```
+
+### 4. Run the Complete Backend Stack
 
 Start Mailpit (SMTP `:1025` + Web Inbox `:8025`), FastAPI (`:8000`), the hourly scheduler, and the Telegram approval listener in one command:
 
@@ -73,20 +99,21 @@ Start Mailpit (SMTP `:1025` + Web Inbox `:8025`), FastAPI (`:8000`), the hourly 
 - **Mailpit Web Inbox:** `http://127.0.0.1:8025`
 - **FastAPI Backend:** `http://127.0.0.1:8000`
 
-### 3. Run the React Dashboard Frontend
+### 5. Run the React Dashboard Frontend
 
 In a second terminal:
 
 ```powershell
-npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1
 ```
 
-Open the URL printed by Vite (typically `http://localhost:3000` or `http://127.0.0.1:3000`).
+Open the `http://127.0.0.1` URL printed by Vite. Use `127.0.0.1` rather than `localhost`: the API runs on `127.0.0.1`, and the browser does not send the sign-in cookie between the two.
 
 ---
 
 ## Docker Compose
+
+Create `.env` first (step 2 above). If `SMTP_USER` and `SMTP_PASSWORD` are set in it, approved reminders are sent as real email; leave them blank to use Mailpit.
 
 To run Mailpit, the autonomous agent scheduler, and the FastAPI API in containers:
 
