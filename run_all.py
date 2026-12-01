@@ -74,8 +74,13 @@ def main():
     print("1. Mailpit Web Inbox:   http://127.0.0.1:8025")
     print("2. Mailpit SMTP Server: 127.0.0.1:1025")
     print("3. FastAPI Backend API: http://127.0.0.1:8000")
-    print("4. Telegram Bot:        Listening for Approvals")
-    print("5. Live Odoo Sync:      Connected (https://invoiceguard-demo.odoo.com)")
+    telegram = all(os.getenv(key) for key in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"))
+    odoo = all(os.getenv(key) for key in (
+        "INVOICEGUARD_ODOO_URL", "INVOICEGUARD_ODOO_API_KEY", "INVOICEGUARD_ODOO_COMPANY_ID",
+    ))
+    # Only settings are known here; the connections themselves are tried later.
+    print(f"4. Telegram Bot:        {'Configured' if telegram else 'Not configured'}")
+    print(f"5. Odoo Sync:           {'Configured (connects at each scan)' if odoo else 'Not configured'}")
     print("=" * 65)
     print("💡 To run the React Frontend Dashboard in another terminal:")
     print("   npm run dev")

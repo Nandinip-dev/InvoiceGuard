@@ -28,6 +28,9 @@ mcp = FastMCP(
 
 guardrails = SecurityGuardrails()
 
+# Reserved before each draft (about 250 prompt tokens plus 400 output), then replaced by reported usage.
+ESTIMATED_DRAFT_TOKENS = 650
+
 @mcp.tool()
 def get_overdue_invoices(company_id: Optional[int] = None, workspace: Optional[str] = None) -> List[Dict[str, Any]]:
     """Retrieve list of overdue customer invoices needing follow-up from Odoo."""
@@ -66,10 +69,7 @@ def generate_reminder_draft(
     anon_data, deanon_map = guardrails.anonymize_invoice_facts(customer_name, customer_email)
     pseudo_customer = anon_data["customer"]
 
-    # 3. Check token limits
-    guardrails.check_and_record_token_usage(estimated_tokens=250)
-
-    # 4. Generate with Google Gemini
+    # 3. Without Gemini, use a template. This uses no tokens.
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key or "your_gemini_api_key" in api_key:
         body = (
@@ -87,7 +87,9 @@ def generate_reminder_draft(
             "provider": "template_fallback",
         }
 
+    # 4. Check token limits, then generate with Google Gemini
     try:
+        guardrails.check_and_record_token_usage(estimated_tokens=ESTIMATED_DRAFT_TOKENS)
         client = genai.Client(api_key=api_key)
         prompt = (
             f"You are a professional financial communications assistant. "
@@ -115,6 +117,8 @@ def generate_reminder_draft(
                 max_output_tokens=400,
             ),
         )
+        usage = response.usage_metadata
+        guardrails.record_actual_usage(ESTIMATED_DRAFT_TOKENS, usage.total_token_count if usage else None)
 
         raw_body = guardrails.validate_generated_draft(response.text)
         raw_body = guardrails.validate_email_body(raw_body, (invoice_reference,))
@@ -135,7 +139,7 @@ def generate_reminder_draft(
             "provider": "gemini",
         }
     except Exception as exc:
-        # Graceful fallback if Gemini API key is rejected or network error occurs
+        # Graceful fallback if the token limit is reached, the API key is rejected, or a network error occurs
         body = (
             f"Dear {customer_name},\n\n"
             f"This is a gentle reminder that invoice {invoice_reference} was due on {due_date} "
@@ -327,7 +331,7 @@ def send_mailpit_email(
 
 @mcp.tool()
 def log_audit_event(workspace: str, user: str, action: str, resource: str, result: str = "Success") -> Dict[str, Any]:
-    """Records an immutable audit event in the database."""
+    """Records an audit event in the database."""
     from .database import audit, engine, timestamp
     event_id = str(uuid4())
     record = {

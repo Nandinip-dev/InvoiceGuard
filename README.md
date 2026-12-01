@@ -39,7 +39,7 @@ InvoiceGuard is an AI-powered accounts receivable automation system that connect
                                        │  • Mailpit local SMTP (:1025)   │
                                        │    & Web Inbox (:8025)          │
                                        │  • Optional real Gmail SMTP     │
-                                       │  • Immutable DB audit logging   │
+                                       │  • Audit logging in the database│
                                        └─────────────────────────────────┘
 ```
 

@@ -316,6 +316,7 @@ class SharedReminderTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(text=text), patch.dict(os.environ, {"GEMINI_API_KEY": "mock"}), \
                     patch.object(mcp_server.genai, "Client") as client:
                 client.return_value.models.generate_content.return_value.text = text
+                client.return_value.models.generate_content.return_value.usage_metadata = None
                 draft = mcp_server.generate_reminder_draft(
                     "INV/1", "Acme", "a@example.test", "2026-10-31", 50000.0, currency="INR",
                 )
@@ -340,6 +341,7 @@ class SharedReminderTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(text=text), patch.dict(os.environ, {"GEMINI_API_KEY": "mock"}), \
                     patch.object(mcp_server.genai, "Client") as client:
                 client.return_value.models.generate_content.return_value.text = text
+                client.return_value.models.generate_content.return_value.usage_metadata = None
                 draft = mcp_server.generate_reminder_draft(
                     "INV/[10]", "Acme [India]", "a@example.test", "2026-10-31", 100.0, currency="INR",
                 )

@@ -6,7 +6,8 @@ Provides:
 - Prompt injection and malicious content sanitization.
 """
 import re
-from typing import Dict, Tuple
+from datetime import datetime, timezone
+from typing import Dict, Optional, Tuple
 
 MAX_PROMPT_CHARS = 4000
 MAX_RESPONSE_TOKENS = 600
@@ -27,6 +28,18 @@ class SecurityGuardrails:
     def __init__(self, max_daily_tokens: int = 100000):
         self.max_daily_tokens = max_daily_tokens
         self.used_tokens = 0
+        self.usage_day = self._today()
+
+    @staticmethod
+    def _today():
+        return datetime.now(timezone.utc).date()
+
+    def _start_new_day(self):
+        """Resets usage when the UTC date changes."""
+        today = self._today()
+        if today != self.usage_day:
+            self.usage_day = today
+            self.used_tokens = 0
 
     def anonymize_invoice_facts(self, customer: str, email: str) -> Tuple[Dict[str, str], Dict[str, str]]:
         """
@@ -66,10 +79,18 @@ class SecurityGuardrails:
         return text.strip()
 
     def check_and_record_token_usage(self, estimated_tokens: int):
-        """Monitors token usage limits."""
+        """Reserves tokens before a request, or raises if the daily limit would be exceeded."""
+        self._start_new_day()
         if self.used_tokens + estimated_tokens > self.max_daily_tokens:
             raise GuardrailViolation("Daily token limit exceeded. Throttling requests.")
         self.used_tokens += estimated_tokens
+
+    def record_actual_usage(self, estimated_tokens: int, actual_tokens: Optional[int]):
+        """Replaces a reservation with the usage the model reported, if it reported any."""
+        if actual_tokens is None:
+            return
+        self._start_new_day()
+        self.used_tokens = max(0, self.used_tokens + actual_tokens - estimated_tokens)
 
     def validate_generated_draft(self, text: str) -> str:
         """Validates that output is clean, safe, and doesn't contain forbidden patterns."""
