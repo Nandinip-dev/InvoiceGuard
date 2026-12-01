@@ -115,7 +115,7 @@ Open the `http://127.0.0.1` URL printed by Vite. Use `127.0.0.1` rather than `lo
 
 Create `.env` first (step 2 above). If `SMTP_USER` and `SMTP_PASSWORD` are set in it, approved reminders are sent as real email; leave them blank to use Mailpit.
 
-To run Mailpit, the autonomous agent scheduler, and the FastAPI API in containers:
+To run Mailpit, the autonomous agent scheduler, the FastAPI API, and the dashboard in containers:
 
 ```sh
 docker compose up --build
@@ -127,6 +127,7 @@ The API and the agent share one database in the `invoiceguard-data` volume. Crea
 docker compose run --rm api python -m backend.manage account --email you@example.com --workspace default --workspace-name "Finance" --name "Your Name" --role admin
 ```
 
+- **Dashboard:** `http://127.0.0.1:3000` (use `127.0.0.1`, not `localhost`, to sign in)
 - **Mailpit Web UI:** `http://localhost:8025`
 - **FastAPI API:** `http://localhost:8000`
 

@@ -15,9 +15,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from . import delivery, reminders, vendors
+from . import delivery, mcp_client, reminders, vendors
 from .database import engine, timestamp
-from .mcp_server import generate_reminder_draft
 from .telegram_bot import bot_instance
 
 logger = logging.getLogger("InvoiceGuardAgent")
@@ -78,7 +77,7 @@ class AutonomousInvoiceGuardAgent:
                     handled += 1
                     continue
                 if draft is None:
-                    draft = self.create_draft(inv)
+                    draft = await self.create_draft(inv)
                     if draft is None:
                         waiting += 1
                         continue
@@ -114,9 +113,10 @@ class AutonomousInvoiceGuardAgent:
             "withdrawn": withdrawn, "error": None,
         }
 
-    def create_draft(self, inv: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    async def create_draft(self, inv: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """Writes one draft. Returns None if another one appeared meanwhile."""
-        content = generate_reminder_draft(
+        content = await mcp_client.call_tool(
+            "generate_reminder_draft",
             invoice_reference=inv.get("reference") or inv["id"],
             customer_name=inv.get("customer", "Client"),
             customer_email=inv.get("email") or "",

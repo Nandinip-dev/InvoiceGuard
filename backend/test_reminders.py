@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from sqlalchemy import create_engine, insert
 
 from . import agent as agent_module
-from . import delivery, mcp_server, reminders, sync_odoo, telegram_bot, vendors
+from . import delivery, mcp_client, mcp_server, reminders, sync_odoo, telegram_bot, vendors
 from .database import audit, drafts, invoices, metadata, workspaces
 
 INVOICE = {
@@ -38,9 +38,8 @@ class SharedReminderTests(unittest.IsolatedAsyncioTestCase):
             patch.object(agent_module, "engine", self.engine),
             patch.object(telegram_bot, "engine", self.engine),
             patch.object(delivery, "send_mailpit_email", self.send),
-            patch.object(delivery, "post_odoo_note", self.note),
             patch.object(agent_module, "bot_instance", self.bot),
-            patch.object(agent_module, "generate_reminder_draft", self.generate),
+            patch.object(mcp_client, "call_tool", self.call_tool),
             patch.object(vendors, "fetch_odoo_invoices", self.fetch),
             patch.dict(os.environ, {
                 "INVOICEGUARD_VENDOR_WORKSPACE": "finance",
@@ -50,6 +49,9 @@ class SharedReminderTests(unittest.IsolatedAsyncioTestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.agent = agent_module.AutonomousInvoiceGuardAgent()
+
+    async def call_tool(self, name, **arguments):
+        return {"generate_reminder_draft": self.generate, "post_odoo_note": self.note}[name](**arguments)
 
     async def new_draft(self):
         return (await self.agent.run_cycle())["drafts_created"][0]["draft"]
@@ -67,7 +69,7 @@ class SharedReminderTests(unittest.IsolatedAsyncioTestCase):
     async def test_send_results_are_recorded_truthfully(self):
         for result, status, noted in (
             ({"status": "delivered_real_email", "host": "h"}, "Sent", True),
-            ({"status": "delivered", "host": "h"}, "Captured", False),
+            ({"status": "delivered", "host": "h"}, "Captured", True),
             ({"status": "failed_real_smtp", "error": "refused"}, "Failed", False),
             ({"status": "failed", "error": "offline"}, "Failed", False),
             ({"status": "unconfirmed", "error": "dropped"}, "Unconfirmed", False),
@@ -80,6 +82,10 @@ class SharedReminderTests(unittest.IsolatedAsyncioTestCase):
                 outcome = await self.approve(await self.new_draft())
                 self.assertEqual([email["status"] for email in self.emails()], [status])
                 self.assertEqual(self.note.called, noted)
+                if noted:
+                    note = self.note.call_args.kwargs["note_text"]
+                    self.assertEqual("Reminder Sent" in note, status == "Sent")
+                    self.assertEqual("NOT sent to the customer" in note, status == "Captured")
                 text = telegram_bot.TelegramApprovalBot.format_result(outcome, "Rae")
                 self.assertEqual("Real email accepted" in text, status == "Sent")
                 self.assertEqual("NOT" in text, status != "Sent")

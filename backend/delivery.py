@@ -1,12 +1,18 @@
 """Approve-and-send, shared by the web app, Telegram, and the terminal reviewer."""
+import asyncio
 import html
 import logging
 import os
 
-from . import reminders
-from .mcp_server import post_odoo_note, send_mailpit_email
+from . import mcp_client, reminders
+from .mcp_server import send_mailpit_email
 
 logger = logging.getLogger("InvoiceGuardDelivery")
+
+NOTE_TITLES = {
+    "Sent": "InvoiceGuard AI Reminder Sent:",
+    "Captured": "InvoiceGuard TEST reminder: captured by Mailpit, NOT sent to the customer:",
+}
 
 
 def email_mode(workspace):
@@ -21,6 +27,7 @@ def approve_and_send(engine, workspace, draft_id, *, reviewer, actor, shown):
     Approve a reminder, send it, and record what the mail server reported.
 
     The approval is committed before sending, so one draft is never sent twice.
+    Blocking: call it from a worker thread, not from an event loop.
     Raises ReminderConflict or ReminderNotFound, in which case nothing was sent.
     """
     with engine.begin() as db:
@@ -37,9 +44,9 @@ def approve_and_send(engine, workspace, draft_id, *, reviewer, actor, shown):
     with engine.begin() as db:
         draft = reminders.finish_delivery(db, workspace, draft_id, result, actor)
 
-    # Odoo should only say a reminder was sent when a real one was.
+    # The note says whether a real email was sent. Nothing is noted if sending failed or is uncertain.
     note = "skipped"
-    if draft["delivery"]["status"] == "Sent" and invoice["id"].startswith("ODOO-"):
+    if draft["delivery"]["status"] in NOTE_TITLES and invoice["id"].startswith("ODOO-"):
         note = post_note(draft, invoice)
         if note == "failed":
             with engine.begin() as db:
@@ -48,12 +55,15 @@ def approve_and_send(engine, workspace, draft_id, *, reviewer, actor, shown):
 
 
 def post_note(draft, invoice):
+    title = NOTE_TITLES[draft["delivery"]["status"]]
     text = (
-        f"<b>InvoiceGuard AI Reminder Sent:</b><br/>Subject: {html.escape(draft['subject'])}"
+        f"<b>{title}</b><br/>Subject: {html.escape(draft['subject'])}"
         f"<br/><pre>{html.escape(draft['body'])}</pre>"
     )
     try:
-        result = post_odoo_note(odoo_invoice_id=int(invoice["id"].removeprefix("ODOO-")), note_text=text)
+        result = asyncio.run(mcp_client.call_tool(
+            "post_odoo_note", odoo_invoice_id=int(invoice["id"].removeprefix("ODOO-")), note_text=text,
+        ))
         return "posted" if result.get("status") == "success" else "failed"
     except Exception:
         logger.exception("Odoo note failed for draft %s", draft["id"])

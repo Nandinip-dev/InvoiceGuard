@@ -95,5 +95,19 @@ services:
     volumes:
       - invoiceguard-data:/app/data
 
+  # InvoiceGuard React dashboard: open http://127.0.0.1:3000
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: http://127.0.0.1:8000
+    container_name: invoiceguard-frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3000:3000"
+
 volumes:
   invoiceguard-data:

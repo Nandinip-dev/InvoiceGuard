@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+.venv
+node_modules
+.output
+.vercel
+.invoiceguard-local
+**/__pycache__
+*.db
